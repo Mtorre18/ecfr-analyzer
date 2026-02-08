@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>eCFR Deregulation Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 800px; margin: auto; }
+        .card { border: 1px solid #ddd; padding: 15px; margin-bottom: 20px; border-radius: 5px; }
+        canvas { max-width: 100%; }
+    </style>
+</head>
+<body>
+    <h1>Federal Regulation Analyzer</h1>
+    <p>Targeting deregulation via "Restriction Count" analysis.</p>
+    
+    <div class="card">
+        <button onclick="triggerSync()">Sync Latest Data (Demo)</button>
+        <p id="status"></p>
+    </div>
+
+    <div class="card">
+        <canvas id="regulationChart"></canvas>
+    </div>
+
+    <script>
+    // 1. Define a global variable to track the chart instance
+    let myChart = null; 
+
+    async function triggerSync() {
+        const statusLabel = document.getElementById('status');
+        statusLabel.innerText = "Syncing... (Check terminal for progress)";
+        statusLabel.className = ""; 
+
+        try {
+            await fetch('/api/sync/title-1', { method: 'POST' });
+            // Wait 4 seconds for the backend to finish processing
+            setTimeout(loadData, 4000); 
+        } catch (err) {
+            statusLabel.innerText = "Error triggering sync: " + err;
+            statusLabel.className = "error";
+        }
+    }
+
+    async function loadData() {
+        const statusLabel = document.getElementById('status');
+        try {
+            const response = await fetch('/api/metrics');
+            const data = await response.json();
+            
+            if (data.length === 0) {
+                statusLabel.innerText = "No data found yet. Click Sync.";
+                return;
+            }
+
+            const ctx = document.getElementById('regulationChart').getContext('2d');
+            
+            // 2. CRITICAL FIX: Destroy the old chart if it exists
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            // 3. Create new chart and assign it to the global variable
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.agency_name),
+                    datasets: [{
+                        label: 'Restriction Count (Shall/Must)',
+                        data: data.map(d => d.restriction_count),
+                        backgroundColor: 'rgba(255, 99, 132, 0.5)',
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'Total Word Count (Scaled / 100)',
+                        data: data.map(d => d.word_count / 100),
+                        backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+            statusLabel.innerText = "Data Loaded Successfully.";
+            
+        } catch (err) {
+            console.error(err);
+            statusLabel.innerText = "Error loading data: " + err;
+            statusLabel.className = "error";
+        }
+    }
+    
+    // Load data immediately when page opens
+    loadData();
+</script>
+</body>
+</html>
